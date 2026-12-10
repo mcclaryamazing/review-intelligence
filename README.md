@@ -11,6 +11,8 @@ A local-only Chrome extension for Amazon.com, Amazon.de, and Amazon.com.au that 
 
 The installed version number appears in small text in the upper-right corner of the extension popup.
 
+Version 1.8.7 supports Amazon's current **Load more reviews** layout and the older customer-review layout. After an export, check the review count in the on-page panel or in `product.csv`. The review text is in `reviews.csv`.
+
 Product Review Intelligence requests Chrome's `unlimitedStorage` permission so large **The Full Monty** runs can temporarily preserve completed review passes for the final deduplicated export without hitting Chrome's standard 10 MB extension-storage quota. This working data stays on the local computer and is removed when the export completes or stops with a handled error. The permission does not provide access to additional Amazon data or any cloud storage.
 
 The manifest also grants access to Amazon's `media-amazon.com` and `ssl-images-amazon.com` image hosts. This is used only to download the main listing-gallery URLs already captured from the selected product page when **Capture product details** is enabled. The background downloader rejects non-Amazon hosts and Amazon placeholder or video-button assets.

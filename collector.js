@@ -7,8 +7,11 @@
     buildExportName,
     buildExportFiles,
     detectReviewAccessGateText,
+    findMoreReviewsControl,
     getAsinFromUrl,
     getExportLaunchUrl,
+    getPageMetadata,
+    parseReview,
     parseReviewDateMetadata
   });
   const launchMode = launchUrl?.searchParams.get("reviewExpanderMode");
@@ -38,7 +41,10 @@
   const PRE_CLICK_DELAY_MS = { min: 2800, max: 4200 };
   const POST_LOAD_DELAY_MS = { min: 1800, max: 2800 };
   const LOAD_INCREASE_TIMEOUT_MS = 20000;
-  const REVIEW_SELECTOR = '[data-hook="review"]';
+  const REVIEW_SELECTOR = '[data-hook="review"], #customerReviews article.arp-review[data-review-id]';
+  const REVIEW_TITLE_SELECTOR = '[data-hook="review-title"], .arp-review-title-content a';
+  const REVIEW_DATE_SELECTOR = '[data-hook="review-date"], .arp-review-date';
+  const REVIEW_BODY_SELECTOR = '[data-hook="review-body"], .arp-review-body';
   const FULL_MONTY_RATINGS = Object.freeze([
     Object.freeze({ value: "five_star", label: "5 star only" }),
     Object.freeze({ value: "four_star", label: "4 star only" }),
@@ -143,7 +149,7 @@
       const moreControl = findMoreReviewsControl();
       if (!moreControl) break;
 
-      const beforeCount = getUniqueReviewIds().size;
+      const beforeIds = getUniqueReviewIds();
       const controlLabel = cleanText(moreControl.textContent) || "More reviews";
       const preClickDelay = randomBetween(PRE_CLICK_DELAY_MS.min, PRE_CLICK_DELAY_MS.max);
 
@@ -185,7 +191,7 @@
         detail: `Batch ${expansionCount} requested. Waiting for new unique reviews.`
       });
 
-      const loadResult = await waitForReviewIncrease(beforeCount, LOAD_INCREASE_TIMEOUT_MS);
+      const loadResult = await waitForReviewIncrease(beforeIds, LOAD_INCREASE_TIMEOUT_MS);
       collectCurrentReviews();
 
       if (loadResult.accessGate) {
@@ -219,7 +225,7 @@
     }
 
     if (!collectedReviews.size) {
-      stopReason = "No reviews were available for this rating pass.";
+      stopReason = "No review cards were detected for this rating pass.";
     }
 
     await completeCollection(
@@ -539,9 +545,10 @@
     const product = options.product || getPageMetadata();
     const exportName = buildExportName(asin, exportedAt, product.product_brand);
     const filename = `${exportName}.zip`;
-    const reviewCaptureStatus = options.reviewCaptureStatus
-      || (reviews.length ? "Captured available reviews" : "No reviews captured");
     const reviewAccessMessage = options.reviewAccessMessage || "";
+    const reviewCaptureStatus = !reviews.length && !reviewAccessMessage
+      ? "No reviews captured"
+      : options.reviewCaptureStatus || "Captured available reviews";
     const files = buildExportFiles(reviews, stopReason, exportedAt, exportName, {
       product,
       reviewCaptureStatus,
@@ -687,8 +694,9 @@
   }
 
   function parseReview(root, metadata) {
-    const titleLink = root.querySelector('[data-hook="review-title"]');
+    const titleLink = root.querySelector(REVIEW_TITLE_SELECTOR);
     const ratingText = cleanText(root.querySelector('[data-hook="review-star-rating"]')?.textContent)
+      || cleanText(root.querySelector('.arp-stars [role="img"]')?.getAttribute("aria-label"))
       || cleanText(titleLink?.querySelector("i")?.textContent);
     const fullTitle = cleanText(titleLink?.textContent);
     const reviewTitle = ratingText && fullTitle.startsWith(ratingText)
@@ -697,23 +705,22 @@
         /^\d(?:[.,]\d)?\s+(?:out of 5 stars|von 5 Sternen)\s*/i,
         ""
       ).trim();
-    const reviewDateRaw = cleanText(root.querySelector('[data-hook="review-date"]')?.textContent);
+    const reviewDateRaw = cleanText(root.querySelector(REVIEW_DATE_SELECTOR)?.textContent);
     const dateMetadata = parseReviewDateMetadata(reviewDateRaw);
     const author = cleanText(root.querySelector(".a-profile-name")?.textContent)
       || cleanText(root.querySelector('[data-hook="genome-widget"]')?.textContent);
     const titleHref = titleLink?.getAttribute("href") || "";
-    const reviewId = root.id
-      || titleHref.match(/\/(R[A-Z0-9]+)(?:\/|\?|$)/i)?.[1]
-      || buildFallbackReviewId(root);
+    const portalVariant = root.querySelector('.arp-review-variation');
+    const portalBody = root.querySelector('.arp-review-body');
     const imageUrls = Array.from(root.querySelectorAll(
-      '[data-hook="review-image-tile"] img, img[data-hook="review-image-tile"], .review-image-tile-section img'
+      '[data-hook="review-image-tile"] img, img[data-hook="review-image-tile"], .review-image-tile-section img, button[data-testid^="arp-image-"] img'
     ))
       .map((image) => image.currentSrc || image.getAttribute("src") || image.getAttribute("data-src") || "")
       .filter(Boolean);
 
     return {
       ...metadata,
-      review_id: reviewId,
+      review_id: getReviewId(root, titleHref),
       review_url: toAbsoluteUrl(titleHref),
       reviewer_name: author,
       rating: (ratingText.match(/\d(?:[.,]\d)?/)?.[0] || "").replace(",", "."),
@@ -721,16 +728,18 @@
       review_date: dateMetadata.date,
       review_country: dateMetadata.country,
       review_date_raw: reviewDateRaw,
-      verified_purchase: root.querySelector('[data-hook="avp-badge"]') ? "Yes" : "No",
-      variant: cleanText(root.querySelector('[data-hook="format-strip"]')?.textContent),
+      verified_purchase: root.querySelector('[data-hook="avp-badge"], .arp-verified') ? "Yes" : "No",
+      variant: cleanText(root.querySelector('[data-hook="format-strip"]')?.textContent
+        || portalVariant?.querySelector('a[aria-label]')?.getAttribute("aria-label") || portalVariant?.textContent),
       helpful_votes: findHelpfulText(root),
-      review_body: cleanText(root.querySelector('[data-hook="review-body"]')?.textContent),
+      review_body: cleanText(root.querySelector('[data-hook="review-body"]')?.textContent
+        || portalBody?.innerText || portalBody?.textContent),
       image_urls: Array.from(new Set(imageUrls)).join(" | ")
     };
   }
 
   function getPageMetadata() {
-    const productTitle = cleanText(document.querySelector(".product-info-title")?.textContent)
+    const productTitle = cleanText(document.querySelector(".product-info-title, .arp-product-title")?.textContent)
       || cleanText(document.querySelector("main h1")?.textContent).replace(/\s*›\s*Customer reviews\s*$/i, "");
     const localizedProductTitle = productTitle.replace(
       /\s*(?:â€º|›)\s*(?:Customer reviews|Kundenrezensionen)\s*$/i,
@@ -771,20 +780,22 @@
       product_images_json: safeJson(productDetails.product_images || []),
       product_data_source_url: cleanText(productPageData?.sourceUrl),
       product_capture_notes: safeJson(productPageData?.warnings || []),
-      sort: getSelectedText("#sort-order-dropdown"),
-      reviewer_filter: getSelectedText("#reviewer-type-dropdown"),
-      star_filter: getSelectedText("#star-count-dropdown"),
-      variant_filter: getSelectedText("#format-type-dropdown"),
-      media_filter: getSelectedText("#media-type-dropdown"),
+      sort: getSelectedText("#sort-order-dropdown", "sortBy"),
+      reviewer_filter: getSelectedText("#reviewer-type-dropdown", "reviewerType"),
+      star_filter: getSelectedText("#star-count-dropdown", "filterByStar"),
+      variant_filter: getSelectedText("#format-type-dropdown", "formatType"),
+      media_filter: getSelectedText("#media-type-dropdown", "mediaType"),
       page_review_summary: cleanText(
         document.querySelector('[data-hook="cr-filter-info-review-rating-count"]')?.textContent
-        || document.querySelector(".filter-info-section")?.textContent
+        || document.querySelector(".filter-info-section, #customerReviews .arp-review-count")?.textContent
       )
     };
   }
 
   function findMoreReviewsControl() {
-    const hookedControls = Array.from(document.querySelectorAll('[data-hook="show-more-button"]'));
+    const hookedControls = Array.from(document.querySelectorAll(
+      '[data-hook="show-more-button"], #customerReviews button[data-testid="arp-load-more-reviews"]'
+    ));
     const hooked = hookedControls.find(isUsableControl);
     if (hooked) return hooked;
 
@@ -830,12 +841,12 @@
     throw new Error("Amazon did not display any review cards before the timeout.");
   }
 
-  async function waitForReviewIncrease(beforeCount, timeoutMs) {
+  async function waitForReviewIncrease(beforeIds, timeoutMs) {
     const deadline = Date.now() + timeoutMs;
 
     while (Date.now() < deadline) {
       assertUsablePage();
-      if (getUniqueReviewIds().size > beforeCount) {
+      if (Array.from(getUniqueReviewIds()).some((id) => !beforeIds.has(id))) {
         return { increased: true, accessGate: null };
       }
 
@@ -885,9 +896,15 @@
   function getUniqueReviewIds() {
     return new Set(
       Array.from(document.querySelectorAll(REVIEW_SELECTOR))
-        .map((root) => root.id || cleanText(root.querySelector('[data-hook="review-title"]')?.textContent))
-        .filter(Boolean)
+        .map((root) => getReviewId(root))
     );
+  }
+
+  function getReviewId(root, titleHref = root.querySelector(REVIEW_TITLE_SELECTOR)?.getAttribute("href") || "") {
+    return root.getAttribute("data-review-id")
+      || root.id?.replace(/^arp-review-/, "")
+      || titleHref.match(/\/(R[A-Z0-9]+)(?:\/|\?|$)/i)?.[1]
+      || buildFallbackReviewId(root);
   }
 
   function assertUsablePage() {
@@ -1392,7 +1409,7 @@
   }
 
   function findHelpfulText(root) {
-    const hooked = cleanText(root.querySelector('[data-hook="helpful-vote-statement"]')?.textContent);
+    const hooked = cleanText(root.querySelector('[data-hook="helpful-vote-statement"], .arp-review-helpful')?.textContent);
     if (hooked) return hooked;
 
     return Array.from(root.querySelectorAll("span, div"))
@@ -1401,8 +1418,8 @@
         || /^(?:eine|[\d.]+) (?:person|personen) (?:fand|fanden) (?:diese informationen|dies) hilfreich$/i.test(text)) || "";
   }
 
-  function getSelectedText(selector) {
-    const select = document.querySelector(selector);
+  function getSelectedText(selector, filterName) {
+    const select = document.querySelector(`${selector}, #reviews-filter-bar select[name="${filterName}"]`);
     return cleanText(select?.selectedOptions?.[0]?.textContent);
   }
 
@@ -1504,7 +1521,8 @@
   }
 
   function buildFallbackReviewId(root) {
-    const basis = `${cleanText(root.querySelector(".a-profile-name")?.textContent)}|${cleanText(root.querySelector('[data-hook="review-title"]')?.textContent)}|${cleanText(root.querySelector('[data-hook="review-date"]')?.textContent)}|${cleanText(root.querySelector('[data-hook="review-body"]')?.textContent)}`;
+    const basis = [".a-profile-name", REVIEW_TITLE_SELECTOR, REVIEW_DATE_SELECTOR, REVIEW_BODY_SELECTOR]
+      .map((selector) => cleanText(root.querySelector(selector)?.textContent)).join("|");
     let hash = 0;
     for (let characterIndex = 0; characterIndex < basis.length; characterIndex += 1) {
       hash = ((hash << 5) - hash + basis.charCodeAt(characterIndex)) | 0;

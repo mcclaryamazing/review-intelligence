@@ -32,7 +32,7 @@ Before changing, reloading, or packaging the extension:
 4. Select non-default values for sort, reviewer, rating, and media, then close and reopen the popup to confirm they persist.
 5. Confirm **Capture product details** is unchecked each time the popup opens.
 6. Start an export and verify the review page URL contains the selected Amazon filter values.
-7. Confirm the on-page panel advances gradually and the loaded unique review count increases.
+7. On Amazon's current review layout, confirm **Load more reviews** adds a batch, the on-page count increases, and the ZIP contains review text, ratings, dates, and the selected filter labels. Repeat on the older layout where it is available.
 8. Confirm collection stops when the review pagination control disappears.
 9. Confirm the ZIP and its one internal folder have the same `prod-int-export-BRAND-ASIN-YYYYMMDDTHHMMSS` basename, then open the folder and confirm it contains `README.md`, `reviews.csv`, `product.csv`, `product-details.csv`, `customers-say-topics.csv`, and `customers-say-excerpts.csv`. If Amazon does not expose a usable brand, confirm both names keep the prior `prod-int-export-ASIN-YYYYMMDDTHHMMSS` format.
 10. With **Capture product details** checked, confirm `images/product/` contains numbered JPEGs only from the main listing gallery plus `manifest.csv`; verify each JPEG's long edge is no more than 1200 pixels and no review, A+, sponsored, recommendation, or other page images were downloaded.

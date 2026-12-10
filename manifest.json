@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Product Review Intelligence",
   "description": "Expand and view all visible reviews.",
-  "version": "1.8.6",
+  "version": "1.8.7",
   "permissions": [
     "downloads",
     "storage",
