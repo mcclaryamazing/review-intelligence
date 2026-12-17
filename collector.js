@@ -903,7 +903,7 @@
   function getReviewId(root, titleHref = root.querySelector(REVIEW_TITLE_SELECTOR)?.getAttribute("href") || "") {
     return root.getAttribute("data-review-id")
       || root.id?.replace(/^arp-review-/, "")
-      || titleHref.match(/\/(R[A-Z0-9]+)(?:\/|\?|$)/i)?.[1]
+      || globalThis.ReviewExpanderProductData.reviewIdFromUrl(titleHref)
       || buildFallbackReviewId(root);
   }
 
@@ -1286,7 +1286,7 @@
       "| marketplace_country | Normalized marketplace country code. | US, DE, or AU. |",
       "| page_language | Language of the captured excerpt. | Usually en or de; may be blank. |",
       "| topic | Customers say topic associated with the excerpt. | Text. |",
-      "| review_id | Amazon review ID parsed from the excerpt's link when available. | Text or blank. |",
+      "| review_id | Individual review ID from `/portal/customer-reviews/srp/-/<ID>` or a legacy review link. The review may be absent from reviews.csv. | Text or blank if unavailable. |",
       "| review_url | Absolute URL to the source review when Amazon provides one. | URL text or blank. |",
       "| excerpt | The visible sample excerpt associated with the topic. | Text. |",
       "| exported_at_utc | Time the final archive was created. | ISO 8601 UTC timestamp. |",

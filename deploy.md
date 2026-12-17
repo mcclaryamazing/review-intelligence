@@ -40,6 +40,7 @@ Before changing, reloading, or packaging the extension:
 12. Verify all CSVs are UTF-8, have headers, and share the same `marketplace_domain`, `marketplace_country`, `page_language`, `asin`, and `exported_at_utc` values.
 13. Verify `reviews.csv` has one row per `review_id` and does not repeat title, price, Customers say, or product-detail fields.
 14. On a product with Customers say, verify `product.csv` has the summary, `customers-say-topics.csv` has the available topic counts/sentiment/summaries, and `customers-say-excerpts.csv` has excerpts and review URLs.
+    Check that `/portal/customer-reviews/srp/-/<ID>` and `/gp/customer-reviews/<ID>` yield the individual review ID, including with trailing paths, queries, or fragments. Match by `review_id` within the export. Keep IDs absent from `reviews.csv` and leave missing or unrecognized IDs blank.
 15. On a product without Customers say, verify `product.csv` says `No Customers say section exists` and the reviews still export.
 16. Run with **Capture product details** unchecked and verify `product.csv` records `product_details_status` as `Not requested`, `product-details.csv` has headers only, and no `images/product/` folder exists.
 17. Run with **Capture product details** checked and verify `product.csv` has title/price/demand while `product-details.csv` has separate Product attribute, About this item, and Product information rows.

@@ -11,7 +11,7 @@ A local-only Chrome extension for Amazon.com, Amazon.de, and Amazon.com.au that 
 
 The installed version number appears in small text in the upper-right corner of the extension popup.
 
-Version 1.8.7 supports Amazon's current **Load more reviews** layout and the older customer-review layout. After an export, check the review count in the on-page panel or in `product.csv`. The review text is in `reviews.csv`.
+Version 1.8.8 fixes Customers say excerpt IDs on Amazon's current review links and supports both the **Load more reviews** layout and the older customer-review layout. After an export, check the review count in the on-page panel or in `product.csv`. The review text is in `reviews.csv`.
 
 Product Review Intelligence requests Chrome's `unlimitedStorage` permission so large **The Full Monty** runs can temporarily preserve completed review passes for the final deduplicated export without hitting Chrome's standard 10 MB extension-storage quota. This working data stays on the local computer and is removed when the export completes or stops with a handled error. The permission does not provide access to additional Amazon data or any cloud storage.
 
@@ -39,7 +39,7 @@ a partial or restricted export is not a complete review population.
 ## Use
 
 1. Sign in to an Amazon account on the marketplace you want to use.
-2. Open an Amazon.com or Amazon.de product page or customer-reviews page.
+2. Open an Amazon.com, Amazon.de, or Amazon.com.au product page or customer-reviews page.
 3. Click the **Product Review Intelligence** toolbar icon.
 4. Choose the sort, reviewer, rating, and media filters you want.
 5. Optionally select **Capture product details**. It is off by default.
@@ -123,6 +123,8 @@ Files with no applicable rows still contain their headers. `product.csv` therefo
 Review rows are deduplicated by Amazon review ID. A combined export sets `sort` to `Both` and uses `discovered_in_sort` to show whether each review appeared in **Most recent**, **Top reviews**, or both. A **The Full Monty** export uses `discovered_in_rating` to identify the individual star pass or passes that contributed each review.
 
 Use `marketplace_domain + asin + exported_at_utc` as the product-level join key. The same ASIN can have marketplace-specific listing content and review populations, so ASIN alone is not a sufficient cross-marketplace key.
+
+To match an excerpt to a full review, add `review_id` to that join key. Keep unmatched excerpts. Amazon can feature reviews outside the captured set, and the ID is blank when the link has no recognizable review ID. If an older export lists `srp` as the ID, reload the updated extension, refresh the product page, and export again.
 
 ## Safety behavior
 

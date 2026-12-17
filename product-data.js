@@ -5,7 +5,8 @@
     capturePageData,
     captureProductBrand,
     captureProductImages,
-    captureRatingSummary
+    captureRatingSummary,
+    reviewIdFromUrl
   });
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -206,6 +207,27 @@
     return heading?.closest('[data-csa-c-type="slot"], .celwidget') || heading?.parentElement || null;
   }
 
+  function reviewIdFromUrl(href) {
+    if (!href) return "";
+    try {
+      const url = new URL(href, location.origin);
+      if (!/^https?:$/.test(url.protocol) || !/(^|\.)amazon\.(?:com(?:\.au)?|de)$/.test(url.hostname)) {
+        return "";
+      }
+
+      // Match the ID slot only. Other segments can be route names, ASINs or tracking data.
+      const path = url.pathname.replace(/^\/-\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/i, "");
+      if (/^\/portal\/customer-reviews\/[a-z0-9]{10}(?:\/|$)/i.test(path)) return "";
+      const match = path.match(/^\/(?:(?:portal|gp)\/)?customer-reviews\/(?:srp\/-\/)?([^/]+)/i)
+        || path.match(/^\/(?:gp\/aw\/review\/[a-z0-9]{10}|(?:gp\/)?review)\/([^/]+)/i);
+      const id = match?.[1] || "";
+      if (/^(?:REF|REVIEWS?|RATINGS?|REDIRECT)$/.test(id)) return "";
+      return /^R[A-Z0-9]+$/.test(id) ? id : "";
+    } catch {
+      return "";
+    }
+  }
+
   function captureTopicExcerpts(panel) {
     if (!panel) return [];
 
@@ -214,7 +236,7 @@
       .map((link) => {
         const reviewUrl = toAbsoluteUrl(link.getAttribute("href"));
         return {
-          review_id: reviewUrl.match(/\/customer-reviews\/([A-Z0-9]+)/i)?.[1] || "",
+          review_id: reviewIdFromUrl(reviewUrl),
           review_url: reviewUrl,
           excerpt: cleanText(link.parentElement?.textContent)
             .replace(/\s*(?:Read more|Weiterlesen|Mehr lesen)\s*$/i, "")
